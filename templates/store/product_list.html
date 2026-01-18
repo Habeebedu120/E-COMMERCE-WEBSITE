@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load store_filters %}
+
+{% block title %}Products - Embrace Store{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="row">
+        <!-- Sidebar -->
+        <aside class="col-md-3 mb-4" aria-label="Product categories">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Categories</h5>
+                </div>
+                <div class="list-group list-group-flush">
+                    <a href="{% url 'product_list' %}"
+                        class="list-group-item list-group-item-action {% if not category %}active{% endif %}">
+                        All Products
+                    </a>
+
+                    {% for cat in categories %}
+                    <a href="{% url 'product_list_by_category' cat.slug %}"
+                        class="list-group-item list-group-item-action {% if category and category.slug == cat.slug %}active{% endif %} d-flex align-items-center"
+                        title="View {{ cat.name }} products">
+                        {% if cat.image %}
+                        <img src="{{ cat.image.url }}" alt="{{ cat.name }} category" loading="lazy" class="me-2"
+                            style="width:30px;height:30px;object-fit:cover;border-radius:4px;">
+                        {% else %}
+                        <i class="fas fa-folder me-2 text-primary" aria-hidden="true"></i>
+                        {% endif %}
+                        <span>{{ cat.name }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </aside>
+
+        <!-- Products -->
+        <main class="col-md-9" aria-label="Products list">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>
+                    {% if category %}
+                    {{ category.name }}
+                    {% else %}
+                    All Products
+                    {% endif %}
+                </h2>
+                <span class="text-muted">{{ products.paginator.count }} products found</span>
+            </div>
+
+            {% if products %}
+            <div class="row g-4">
+                {% for product in products %}
+                <article class="col-6 col-md-4 col-lg-3 d-flex" aria-labelledby="product-{{ product.id }}-title">
+    <div class="card product-card h-100 w-100 position-relative">
+        {% if product.discount_price %}
+        <span class="badge bg-danger position-absolute top-0 end-0 m-2">
+            -{{ product.discount_percentage|floatformat:0 }}%
+        </span>
+        {% endif %}
+
+        <div class="position-relative">
+            <a href="{% url 'product_detail' product.id product.slug %}" aria-label="View details for {{ product.name }}">
+                {% if product.image %}
+                <img src="{{ product.image.url }}" class="card-img-top" alt="{{ product.name }}"
+                     style="height:220px;object-fit:cover;" loading="lazy">
+                {% else %}
+                <img src="{% static 'images/product-placeholder.svg' %}" class="card-img-top bg-light"
+                     alt="No image for {{ product.name }}" style="height:220px;object-fit:contain;" loading="lazy">
+                {% endif %}
+            </a>
+        </div>
+
+        <div class="card-body d-flex flex-column">
+            <h6 id="product-{{ product.id }}-title" class="card-title" title="{{ product.name }}">
+                {{ product.name|truncatewords:5 }}
+            </h6>
+
+            <div class="mb-2">
+                {% if product.discount_price %}
+                <span class="text-decoration-line-through text-muted">
+                    {{ product.price|currency }}
+                </span>
+                <span class="fw-bold text-primary ms-2">
+                    {{ product.discount_price|currency }}
+                </span>
+                {% else %}
+                <span class="fw-bold text-primary">{{ product.price|currency }}</span>
+                {% endif %}
+            </div>
+
+            <a href="{% url 'product_detail' product.id product.slug %}"
+               class="btn btn-primary btn-sm mt-auto">
+               View Details
+            </a>
+        </div>
+    </div>
+</article>
+
+                {% endfor %}
+            </div>
+
+            <!-- Pagination -->
+            {% if products.has_other_pages %}
+            <nav aria-label="Page navigation" class="mt-5">
+                <ul class="pagination justify-content-center">
+                    {% if products.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}">
+                            <i class="fas fa-angle-double-left" aria-hidden="true"></i> First
+                        </a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link"
+                            href="?page={{ products.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}">
+                            <i class="fas fa-angle-left" aria-hidden="true"></i> Previous
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link"><i class="fas fa-angle-double-left"
+                                aria-hidden="true"></i> First</span></li>
+                    <li class="page-item disabled"><span class="page-link"><i class="fas fa-angle-left"
+                                aria-hidden="true"></i> Previous</span></li>
+                    {% endif %}
+
+                    {# Simple case: few pages - show all #}
+                    {% if products.paginator.num_pages <= 7 %}
+                        {% for num in products.paginator.page_range %}
+                            {% if products.number == num %}
+                                <li class="page-item active" aria-current="page">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                            {% else %}
+                                <li class="page-item">
+                                    <a class="page-link"
+                                        href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}">
+                                        {{ num }}
+                                    </a>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+                    {% else %}
+                        {# Many pages: show first, ellipsis, window around current, ellipsis, last #}
+                        {% if products.number > 3 %}
+                            <li class="page-item">
+                                <a class="page-link"
+                                    href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}">1</a>
+                            </li>
+                            {% if products.number > 4 %}
+                                <li class="page-item disabled"><span class="page-link">...</span></li>
+                            {% endif %}
+                        {% endif %}
+
+                        {% for num in products.paginator.page_range %}
+                            {% if num >= products.number|add:"-2" and num <= products.number|add:"2" %}
+                                {% if products.number == num %}
+                                    <li class="page-item active" aria-current="page">
+                                        <span class="page-link">{{ num }}</span>
+                                    </li>
+                                {% else %}
+                                    <li class="page-item">
+                                        <a class="page-link"
+                                            href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}">
+                                            {{ num }}
+                                        </a>
+                                    </li>
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if products.number < products.paginator.num_pages|add:"-2" %}
+                            {% if products.number < products.paginator.num_pages|add:"-3" %}
+                                <li class="page-item disabled"><span class="page-link">...</span></li>
+                            {% endif %}
+                            <li class="page-item">
+                                <a class="page-link"
+                                    href="?page={{ products.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}">
+                                    {{ products.paginator.num_pages }}
+                                </a>
+                            </li>
+                        {% endif %}
+                    {% endif %}
+
+                    {% if products.has_next %}
+                    <li class="page-item"><a class="page-link"
+                            href="?page={{ products.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}">Next
+                            <i class="fas fa-angle-right" aria-hidden="true"></i></a></li>
+                    <li class="page-item"><a class="page-link"
+                            href="?page={{ products.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}">Last
+                            <i class="fas fa-angle-double-right" aria-hidden="true"></i></a></li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">Next <i
+                                class="fas fa-angle-right" aria-hidden="true"></i></span></li>
+                    <li class="page-item disabled"><span class="page-link">Last <i
+                                class="fas fa-angle-double-right" aria-hidden="true"></i></span></li>
+                    {% endif %}
+                </ul>
+
+                <div class="text-center mt-3">
+                    <small class="text-muted">Showing page {{ products.number }} of {{ products.paginator.num_pages }}
+                        ({{ products.paginator.count }} total products)</small>
+                </div>
+            </nav>
+            {% endif %}
+
+            {% else %}
+            <div class="alert alert-info text-center" role="status">
+                <i class="fas fa-info-circle fa-3x mb-3" aria-hidden="true"></i>
+                <p>No products found. Try a different search or category.</p>
+            </div>
+            {% endif %}
+        </main>
+    </div>
+</div>
+{% endblock %}
